@@ -65,7 +65,7 @@ module Brewfleet
         prepare_init do |r, c|
           c[:to_add].each { |i| @journal.append(:add, i) }
           @state.held = c[:held].map(&:key)
-          @state.baseline = c[:present].map(&:key).sort
+          @state.baseline = (c[:present].map(&:key) | c[:excluded_present]).sort
           @state.save
           r.added = c[:to_add].map(&:key)
           r.held = @state.held
@@ -145,10 +145,12 @@ module Brewfleet
       present = items.reject(&:stale)
       fold = Journal.fold(@journal.events)
       excluded = excluded_lambda
-      adds, removes = Planner.local_changes(scan: items, baseline: @state.baseline, fold: fold, excluded: excluded)
+      @stale = items.select(&:stale).map(&:key)
+      adds, removes = Planner.local_changes(scan: items, baseline: @state.baseline - carried_keys, fold: fold,
+                                            excluded: excluded)
       r.added = adds.map(&:key)
       r.removed = removes.map { |i, _| i.key }
-      effective = present.reject { |i| excluded.call(i.key) }
+      effective = present
 
       if removes.size > Planner::BATCH_LIMIT && !r.removed.all? { |k| @state.confirmed.include?(k) }
         unless dry_run
@@ -162,7 +164,7 @@ module Brewfleet
 
       adds.each { |i| @journal.append(:add, i) }
       removes.each { |i, cancels| @journal.append(:remove, i, cancels: cancels) }
-      @state.baseline = effective.map(&:key).sort
+      @state.baseline = (effective.map(&:key) | carried_keys).sort
       @state.blocked = nil
       @state.confirmed -= r.removed
       @state.held &= @state.baseline
@@ -198,6 +200,7 @@ module Brewfleet
     end
 
     def finish(r)
+      @state.confirmed &= ((@state.blocked ? @state.blocked["keys"] : []) | @state.gated)
       @state.last_run = @clock.call.utc.iso8601
       @state.last_error = nil
       @state.skipped = skipped_now
@@ -211,25 +214,39 @@ module Brewfleet
     def publish!(r)
       r.publish = @store.publish("#{@config.host}: #{r.added.size} added, #{r.removed.size} removed")
       @state.last_push = @clock.call.utc.iso8601 if %i[ok clean].include?(r.publish)
+      @state.last_error = "data branch conflict: local commits are kept but not published" if r.publish == :conflict
       @state.save
     end
 
     # ---- scanning
 
+    # Kinds whose source could not be read this run (App Store signed out, mas missing). Their known
+    # items are carried over unchanged: neither removed nor re-added.
+    CARRY_KINDS = %w[mas].freeze
+
     def scan_all
       baseline = @state.baseline || []
+      @carry = []
       items = []
       @sources.each do |src|
+        carried = src.kinds & CARRY_KINDS
         unless src.available?
           gone = baseline.select { |k| src.kinds.include?(k.split(":", 2).first) }
-          raise Source::ScanFailed, "#{src.kinds.join("/")} is not available but #{gone.size} items were known" unless gone.empty?
+          unless carried.any? || gone.empty?
+            raise Source::ScanFailed, "#{src.kinds.join("/")} is not available but #{gone.size} items were known"
+          end
 
+          @carry.concat(carried)
           next
         end
         found = src.scan
         src.kinds.each do |kind|
           known = baseline.count { |k| k.start_with?("#{kind}:") }
-          if known >= 3 && found.none? { |i| i.kind == kind }
+          next unless found.none? { |i| i.kind == kind }
+
+          if carried.include?(kind) && known >= 1
+            @carry << kind
+          elsif known >= 3
             raise Source::ScanFailed, "#{kind} scan returned nothing, but #{known} items were known"
           end
         end
@@ -237,6 +254,8 @@ module Brewfleet
       end
       items
     end
+
+    def carried_keys = (@state.baseline || []).select { |k| @carry.include?(k.split(":", 2).first) }
 
     def exclusions = Exclusions.load(File.join(@store.dir, "exclude.yml"))
 
@@ -258,6 +277,7 @@ module Brewfleet
       end
       fold = Journal.fold(@journal.events)
       excluded = excluded_lambda
+      @stale = items.select(&:stale).map(&:key)
       candidates = items.reject { |i| excluded.call(i.key) }
       stale = candidates.select(&:stale)
       present = candidates.reject(&:stale)
@@ -267,7 +287,9 @@ module Brewfleet
       end
       to_add = present.reject { |i| i.kind == "dnf" || held.include?(i) }
       r = Report.new
-      yield r, { present: present, stale: stale, held: held, to_add: to_add, excluded: excluded }
+      excluded_present = items.reject(&:stale).select { |i| excluded.call(i.key) }.map(&:key)
+      yield r, { present: present, stale: stale, held: held, to_add: to_add, excluded: excluded,
+                 excluded_present: excluded_present }
       r
     end
 
@@ -292,6 +314,11 @@ module Brewfleet
           end
         end
         next false unless source_for(item.kind)
+
+        if (@stale || []).include?(item.key)
+          @skipped[item.key] = "stale cask record: the app is gone; `brew uninstall --cask` it, then it installs" if record
+          next false
+        end
 
         true
       end
@@ -318,6 +345,26 @@ module Brewfleet
         out = source_for(item.kind).install(item)
         record(:install, item, fold[item.key], out, r)
       end
+      verify_installs(fold, r)
+    end
+
+    # An install that exited 0 but is not found by a scan (stale record, App Store hiccup) must not
+    # enter the baseline, or the next run would journal its absence as a removal.
+    def verify_installs(fold, r)
+      return if r.installed.empty?
+
+      seen = scan_all.reject(&:stale).map(&:key)
+      (r.installed - seen).each do |key|
+        @state.baseline -= [key]
+        entry = fold[key]
+        @state.failures[key] = { "signature" => entry ? Planner.signature(entry) : "",
+                                 "reason" => "install reported success but the item was not found afterwards",
+                                 "at" => @clock.call.utc.iso8601 }
+        r.installed.delete(key)
+      end
+      @state.save
+    rescue Source::ScanFailed
+      nil
     end
 
     def apply_uninstalls(items, fold, r)

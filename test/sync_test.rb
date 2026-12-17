@@ -105,11 +105,13 @@ test("signed_out_mas_is_not_removal") do
     join(a)
     a.src.installed.clear # mas list is empty when signed out
     r = a.sync.run
-    assert_equal :failed, r.status
+    assert_equal :ok, r.status
     assert_equal 3, a.journal.events.size
+    assert_equal 3, a.state.baseline.size
     a.src.installed.concat(apps)
     a.src.unavailable = true
-    assert_equal :failed, a.sync.run.status
+    assert_equal :ok, a.sync.run.status
+    assert_equal 3, a.journal.events.size
   end
 end
 
@@ -360,5 +362,125 @@ test("locked_run_returns_quietly") do
       l.flock(File::LOCK_EX)
       assert_equal :locked, Thread.new { a.sync.run }.value.status
     end
+  end
+end
+
+# ---- final-review fixes
+
+test("rename_seen_in_scan_aliases_is_not_journaled_as_a_removal") do
+  fleet do |f|
+    a = f.host("a", items: [fi("old", kind: "cask")])
+    b = f.host("b")
+    join(a)
+    join(b)
+    a.src.installed.replace([fi("new", kind: "cask", aliases: ["old"])])
+    a.sync.run
+    assert_equal [], own(a).select { |e| e["op"] == "remove" }
+    # B's metadata lags: it knows only `old`, and cannot install `new`.
+    b.src.outcomes["cask:new"] = Brewfleet::Source::Outcome.new(:failed, "not found")
+    f.now += 2 * DAY
+    b.sync.run
+    assert_equal ["cask:old"], names(b.src)
+  end
+end
+
+test("install_that_exits_ok_but_is_not_detected_is_not_left_in_the_baseline") do
+  fleet do |f|
+    a = f.host("a", items: [fi("ghost")])
+    join(a)
+    b = f.host("b")
+    b.src.outcomes["formula:ghost"] = Brewfleet::Source::Outcome.new(:ok) # exits 0, installs nothing
+    b.sync.init_apply
+    assert !b.state.baseline.include?("formula:ghost"), "undetected install must not enter the baseline"
+    assert b.state.failures.key?("formula:ghost")
+    f.now += 3 * DAY
+    b.sync.run
+    assert_equal [], own(b).select { |e| e["op"] == "remove" }
+  end
+end
+
+test("wanted_cask_with_a_stale_record_here_is_skipped_not_installed") do
+  fleet do |f|
+    a = f.host("a", items: [fi("linear", kind: "cask")])
+    join(a)
+    b = f.host("b", items: [fi("linear", kind: "cask", stale: true)])
+    join(b)
+    assert b.src.calls.none? { |c, _| c == :install }
+    assert b.state.skipped.key?("cask:linear")
+  end
+end
+
+test("empty_mas_scan_with_one_known_app_removes_nothing") do
+  fleet do |f|
+    a = f.host("a", items: [fi("1", kind: "mas", label: "One"), fi("jq")], kinds: %w[formula mas])
+    join(a)
+    a.src.installed.reject! { |i| i.kind == "mas" } # signed out: mas list is empty
+    r = a.sync.run
+    assert_equal :ok, r.status
+    assert_equal [], own(a).select { |e| e["op"] == "remove" }
+    assert a.state.baseline.include?("mas:1"), "mas items stay in the baseline while mas is unreadable"
+    a.src.installed << fi("1", kind: "mas", label: "One")
+    a.sync.run
+    assert_equal [], own(a).select { |e| e["op"] == "remove" }
+  end
+end
+
+test("including_an_excluded_item_does_not_re_add_what_the_fleet_removed") do
+  fleet do |f|
+    a = f.host("a", items: [fi("steam", kind: "cask")])
+    b = f.host("b", items: [fi("steam", kind: "cask")])
+    join(a)
+    ex = Brewfleet::Exclusions.load(File.join(b.store.dir, "exclude.yml"))
+    ex.add("cask:steam")
+    ex.save
+    join(b)
+    a.src.installed.clear
+    a.sync.run
+    File.delete(File.join(b.store.dir, "exclude.yml"))
+    b.sync.run
+    assert_equal [], adds_by(b).grep(/steam/)
+  end
+end
+
+test("confirmations_are_consumed_by_the_batch_they_released") do
+  fleet do |f|
+    items = (1..11).map { |n| fi("p#{n}") }
+    a = f.host("a", items: items + [fi("keep")])
+    b = f.host("b")
+    join(a)
+    join(b)
+    a.src.installed.replace([fi("keep")])
+    a.state.confirmed = items.map(&:key)
+    a.sync.run
+    f.now += 2 * DAY
+    b.sync.run
+    b.state.confirmed = items.map(&:key)
+    b.sync.run
+    assert_equal [], b.state.confirmed
+    # the same eleven return and are removed again: both gates must hold again
+    a.src.installed.replace(items + [fi("keep")])
+    a.sync.run
+    f.now += 2 * DAY
+    b.sync.run
+    assert_equal 12, names(b.src).size
+    a.src.installed.replace([fi("keep")])
+    assert_equal :blocked, a.sync.run.status
+  end
+end
+
+test("concurrent_exclude_edits_do_not_wedge_the_clone") do
+  fleet do |f|
+    a = f.host("a", items: [fi("jq")])
+    b = f.host("b", items: [fi("wget")])
+    join(a)
+    join(b)
+    xa = Brewfleet::Exclusions.load(File.join(a.store.dir, "exclude.yml")); xa.add("formula:one"); xa.save
+    xb = Brewfleet::Exclusions.load(File.join(b.store.dir, "exclude.yml")); xb.add("formula:two"); xb.save
+    a.store.publish("a: exclude")
+    b.src.installed << fi("curl")
+    b.sync.run
+    assert_equal "", Brewfleet::Shell.run(["git", "-C", b.store.dir, "status", "--porcelain"]).out.strip
+    out = Brewfleet::Shell.run(["git", "-C", f.remote, "log", "--format=%s", "brewfleet-data"]).out
+    assert out.include?("b: 1 added"), "b's journal must reach the remote\n#{out}"
   end
 end

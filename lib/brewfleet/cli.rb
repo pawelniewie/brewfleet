@@ -200,7 +200,13 @@ module Brewfleet
       end
       x.save
       @out.puts "#{op == :add ? "excluded" : "included"} #{key}#{opts[:os] ? " on #{opts[:os]}" : ""}#{opts[:host] ? " on #{opts[:host]}" : ""}"
-      store.publish("#{config.host}: #{op == :add ? "exclude" : "include"} #{key}") == :conflict ? (@out.puts("not published: conflict, try again"); 1) : 0
+      res = store.publish("#{config.host}: #{op == :add ? "exclude" : "include"} #{key}")
+      kept = Exclusions.load(File.join(store.dir, "exclude.yml")).listed?(key, os: opts[:os], host: opts[:host])
+      if res == :conflict || (op == :add && !kept)
+        @out.puts "not applied: a concurrent edit won, run it again"
+        return 1
+      end
+      0
     end
 
     # ---- helpers

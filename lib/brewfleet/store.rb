@@ -48,6 +48,11 @@ module Brewfleet
       return :ok if git(%w[rebase -q], "origin/#{@branch}").ok
 
       git(%w[rebase --abort])
+      # Journals are one file per host, so only a shared file (exclude.yml) can conflict.
+      # The upstream version of such a file wins; the caller checks that its edit survived.
+      return :ok if git(%w[rebase -q -X ours], "origin/#{@branch}").ok
+
+      git(%w[rebase --abort])
       :conflict
     end
 
@@ -89,7 +94,7 @@ module Brewfleet
     # to unsigned commits in this clone only.
     def commit(args)
       r = git(args)
-      return r if r.ok
+      return r if r.ok || !r.err.match?(/sign|gpg|ssh-keygen|key/i)
 
       git(%w[config commit.gpgsign false])
       git(args)

@@ -38,6 +38,8 @@ module Brewfleet
       list(os, host).delete(key)
     end
 
+    def listed?(key, os: nil, host: nil) = list(os, host).include?(key)
+
     def save
       data = {}
       data["all"] = @all.sort unless @all.empty?

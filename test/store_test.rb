@@ -81,7 +81,7 @@ test("unreachable_remote_returns_offline_and_keeps_commit") do
   end
 end
 
-test("conflicting_exclude_edits_return_conflict_and_leave_clean_tree") do
+test("conflicting_exclude_edits_keep_the_remote_version_and_still_publish") do
   tmpdir do |d|
     remote = bare_remote(d)
     a = store(d, "a", remote)
@@ -90,11 +90,12 @@ test("conflicting_exclude_edits_return_conflict_and_leave_clean_tree") do
     b.ensure!
     File.write(File.join(a.dir, "exclude.yml"), "all: [a]\n")
     File.write(File.join(b.dir, "exclude.yml"), "all: [b]\n")
+    File.write(File.join(b.dir, "journal-b"), "j\n")
     assert_equal :ok, a.publish("a")
-    assert_equal :conflict, b.publish("b")
+    assert_equal :ok, b.publish("b")
     assert_equal "", git(b.dir, "status", "--porcelain").strip
-    assert git(b.dir, "log", "--format=%s").include?("b"), "local commit kept"
-    assert_equal "all: [b]\n", File.read(File.join(b.dir, "exclude.yml"))
+    assert_equal "all: [a]\n", File.read(File.join(b.dir, "exclude.yml")), "upstream wins on a conflicting file"
+    assert git(remote, "show", "brewfleet-data:journal-b").include?("j"), "b's other files reach the remote"
   end
 end
 

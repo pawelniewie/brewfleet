@@ -16,8 +16,10 @@ module Brewfleet
 
       adds = present.reject { |i| known.include?(i.key) || excluded.call(i.key) }
 
+      renamed = present.flat_map { |i| Array(i.aliases).map { |a| "#{i.kind}:#{a}" } }.to_set
       removes = (baseline - present_keys).filter_map do |key|
         next if excluded.call(key)
+        next if renamed.include?(key) # the same software under its new name, not a removal
 
         entry = fold[key]
         cancels = entry ? entry.live_ids : []
