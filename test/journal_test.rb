@@ -77,3 +77,11 @@ test("labels_survive_the_fold") do
     assert_equal "Keynote", Brewfleet::Journal.fold(j.events)["mas:409183694"].item.label
   end
 end
+
+test("bins_are_journaled_and_survive_the_fold") do
+  tmpdir do |d|
+    j = Brewfleet::Journal.new(d, "a")
+    j.append(:add, Brewfleet::Item.new(kind: "formula", name: "ripgrep", bins: ["rg"]))
+    assert_equal ["rg"], Brewfleet::Journal.fold(j.events)["formula:ripgrep"].item.bins
+  end
+end

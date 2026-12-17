@@ -17,6 +17,7 @@ module Brewfleet
       event = { "id" => format("%s-%06d", @host, last_number + 1), "at" => @clock.call.utc.iso8601,
                 "op" => op.to_s, "kind" => item.kind, "name" => item.name }
       event["label"] = item.label if item.label
+      event["bins"] = item.bins if item.bins && !item.bins.empty?
       event["cancels"] = cancels.to_a if op.to_s == "remove"
       File.open(@path, "a") do |f|
         f.write("\n") if File.size?(@path) && !File.read(@path, 1, File.size(@path) - 1).eql?("\n")
@@ -41,6 +42,7 @@ module Brewfleet
         entries[key] ||= Entry.new(item: Item.new(kind: e["kind"], name: e["name"], label: e["label"]),
                                    live_ids: [], removed_at: nil)
         entries[key].item.label ||= e["label"]
+        entries[key].item.bins ||= e["bins"]
       end
       adds.each do |e|
         next if cancelled.include?(e["id"])
