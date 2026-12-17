@@ -80,6 +80,41 @@ module Brewfleet
       end
     end
 
+    # Re-adds a held item to the fleet.
+    def keep(key)
+      return false unless @state.held.include?(key)
+
+      kind, name = key.split(":", 2)
+      @journal.append(:add, Item.new(kind: kind, name: name))
+      @state.held -= [key]
+      @state.save
+      @store.publish("#{@config.host}: keep #{key}")
+      true
+    end
+
+    # Uninstalls a held item here and forgets it.
+    def drop(key)
+      return nil unless @state.held.include?(key)
+
+      kind, name = key.split(":", 2)
+      src = source_for(kind)
+      out = src ? src.uninstall(Item.new(kind: kind, name: name)) : Source::Outcome.new(:failed, "no source for #{kind}")
+      if out.status == :ok
+        @state.held -= [key]
+        @state.baseline -= [key]
+        @state.save
+      end
+      out
+    end
+
+    # Allows exactly the removals that are currently waiting. -> keys
+    def confirm
+      keys = (@state.blocked ? @state.blocked["keys"] : []) | @state.gated
+      @state.confirmed |= keys
+      @state.save
+      keys
+    end
+
     private
 
     def locked
