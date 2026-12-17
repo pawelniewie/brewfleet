@@ -3,3 +3,5 @@ module Brewfleet
 end
 
 require "brewfleet/config"
+require "brewfleet/item"
+require "brewfleet/journal"
