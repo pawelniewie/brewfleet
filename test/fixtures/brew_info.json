@@ -1,0 +1,22 @@
+{
+  "formulae": [
+    {"name": "jq", "full_name": "jq", "tap": "homebrew/core", "oldnames": [], "aliases": [],
+     "installed": [{"version": "1.8", "installed_on_request": true}]},
+    {"name": "oniguruma", "full_name": "oniguruma", "tap": "homebrew/core", "oldnames": [], "aliases": [],
+     "installed": [{"version": "6.9", "installed_on_request": false}]},
+    {"name": "heroku", "full_name": "heroku/brew/heroku", "tap": "heroku/brew", "oldnames": [], "aliases": ["heroku-cli"],
+     "installed": [{"version": "10", "installed_on_request": true}]},
+    {"name": "ripgrep", "full_name": "ripgrep", "tap": "homebrew/core", "oldnames": ["rg-old"], "aliases": [],
+     "installed": [{"version": "14", "installed_on_request": true}]}
+  ],
+  "casks": [
+    {"token": "1password", "full_token": "1password", "old_tokens": [], "tap": "homebrew/cask",
+     "artifacts": [{"uninstall": [{"quit": "com.1password.1password"}]}, {"app": ["1Password.app"], "target": "/Applications/1Password.app"}]},
+    {"token": "linear", "full_token": "linear", "old_tokens": [], "tap": "homebrew/cask",
+     "artifacts": [{"app": ["Linear.app"]}]},
+    {"token": "gpg-suite", "full_token": "gpg-suite", "old_tokens": ["gpgtools"], "tap": "homebrew/cask",
+     "artifacts": [{"pkg": ["Install.pkg"]}, {"uninstall": [{"pkgutil": ["org.gpgtools.*"]}]}]},
+    {"token": "some-cli", "full_token": "some-cli", "old_tokens": [], "tap": "homebrew/cask",
+     "artifacts": [{"binary": ["some"]}]}
+  ]
+}

@@ -5,3 +5,7 @@ end
 require "brewfleet/config"
 require "brewfleet/item"
 require "brewfleet/journal"
+require "brewfleet/shell"
+require "brewfleet/sources/brew"
+require "brewfleet/sources/mas"
+require "brewfleet/sources/dnf"
