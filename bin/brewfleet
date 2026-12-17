@@ -1,0 +1,19 @@
+#!/bin/sh
+# Picks a Ruby and runs the tool. Never uses `brew ruby`: it switches Homebrew
+# developer mode on.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd)
+ruby=""
+for brew in "$(command -v brew 2>/dev/null)" /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  [ -n "$brew" ] && [ -x "$brew" ] || continue
+  repo=$("$brew" --repository 2>/dev/null) || continue
+  [ -x "$repo/Library/Homebrew/vendor/portable-ruby/current/bin/ruby" ] &&
+    ruby=$repo/Library/Homebrew/vendor/portable-ruby/current/bin/ruby && break
+done
+[ -n "$ruby" ] || { [ -x /usr/bin/ruby ] && ruby=/usr/bin/ruby; }
+[ -n "$ruby" ] || { echo "brewfleet: no Ruby found" >&2; exit 1; }
+exec "$ruby" -I "$root/lib" -e 'require "brewfleet"; exit Brewfleet::CLI.run(ARGV)' -- "$@"
