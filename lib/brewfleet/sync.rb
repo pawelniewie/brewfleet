@@ -232,7 +232,9 @@ module Brewfleet
         carried = src.kinds & CARRY_KINDS
         unless src.available?
           gone = baseline.select { |k| src.kinds.include?(k.split(":", 2).first) }
-          unless carried.any? || gone.empty?
+          if src.kinds.include?("formula")
+            raise Source::ScanFailed, "brew was not found (is it on PATH?)"
+          elsif !carried.any? && !gone.empty?
             raise Source::ScanFailed, "#{src.kinds.join("/")} is not available but #{gone.size} items were known"
           end
 

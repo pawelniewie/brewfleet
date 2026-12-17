@@ -484,3 +484,13 @@ test("concurrent_exclude_edits_do_not_wedge_the_clone") do
     assert out.include?("b: 1 added"), "b's journal must reach the remote\n#{out}"
   end
 end
+
+test("missing_brew_fails_the_run_and_the_init_preview") do
+  fleet do |f|
+    a = f.host("a", items: [fi("jq")])
+    a.src.unavailable = true
+    r = a.sync.init_preview
+    assert_equal :failed, r.status
+    assert r.error.include?("brew")
+  end
+end

@@ -6,7 +6,8 @@ module Brewfleet
     # Homebrew formulae and casks. Parses `brew info --json=v2 --installed`.
     class Brew
       def initialize(runner:, prefix:, app_dirs: ["/Applications", File.join(Dir.home, "Applications")],
-                     interactive: false)
+                     interactive: false, brew: "brew")
+        @brew = brew
         @runner = runner
         @prefix = prefix
         @app_dirs = app_dirs
@@ -15,10 +16,10 @@ module Brewfleet
 
       def kinds = %w[formula cask]
 
-      def available? = @runner.call(%w[brew --version], env: {}).ok
+      def available? = @runner.call([@brew, "--version"], env: {}).ok
 
       def scan
-        r = @runner.call(%w[brew info --json=v2 --installed], env: env)
+        r = @runner.call([@brew, "info", "--json=v2", "--installed"], env: env)
         raise ScanFailed, "brew info failed: #{r.err.lines.first}" unless r.ok
 
         data = begin
@@ -32,13 +33,13 @@ module Brewfleet
       def install(item)
         return needs_password if blocked?(item)
 
-        Source.outcome(@runner.call(["brew", "install", "--#{item.kind}", item.name], env: env(install: true)))
+        Source.outcome(@runner.call([@brew, "install", "--#{item.kind}", item.name], env: env(install: true)))
       end
 
       def uninstall(item)
         return needs_password if blocked?(item)
 
-        Source.outcome(@runner.call(["brew", "uninstall", "--#{item.kind}", item.name], env: env))
+        Source.outcome(@runner.call([@brew, "uninstall", "--#{item.kind}", item.name], env: env))
       end
 
       private
@@ -61,7 +62,7 @@ module Brewfleet
       end
 
       def cask_needs_password?(name)
-        r = @runner.call(["brew", "info", "--json=v2", "--cask", name], env: env)
+        r = @runner.call([@brew, "info", "--json=v2", "--cask", name], env: env)
         return false unless r.ok
 
         cask = JSON.parse(r.out)["casks"]&.first

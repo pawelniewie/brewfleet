@@ -67,9 +67,9 @@ module Brewfleet
       given = @deps[:sources]
       return given.respond_to?(:call) ? given.call(interactive) : given if given
 
-      prefix = @runner.call(%w[brew --prefix], env: {}).out.strip
-      prefix = "/opt/homebrew" if prefix.empty?
-      brew = Source::Brew.new(runner: @runner, prefix: prefix, interactive: interactive)
+      path = brew_path
+      prefix = path ? @runner.call([path, "--prefix"], env: {}).out.strip : ""
+      brew = Source::Brew.new(runner: @runner, prefix: prefix, interactive: interactive, brew: path || "brew")
       config.os == "macos" ? [brew, Source::Mas.new(runner: @runner)] : [brew, Source::Dnf.new(runner: @runner)]
     end
 
@@ -77,6 +77,11 @@ module Brewfleet
       Sync.new(config: config, sources: sources(interactive), store: store, state: state, journal: journal,
                clock: clock, lookup: @deps[:lookup] || method(:which))
     end
+
+    BREW_LOCATIONS = %w[/opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew].freeze
+
+    # ssh and cron sessions often lack brew on PATH.
+    def brew_path = which("brew") || BREW_LOCATIONS.find { |p| File.executable?(p) }
 
     def which(cmd)
       @env.fetch("PATH", "").split(":").map { |d| File.join(d, cmd) }.find { |p| File.executable?(p) && !File.directory?(p) }
