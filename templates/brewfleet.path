@@ -1,0 +1,9 @@
+[Unit]
+Description=brewfleet: run when Homebrew's Cellar changes
+
+[Path]
+PathChanged={{PREFIX}}/Cellar
+Unit=brewfleet.service
+
+[Install]
+WantedBy=default.target

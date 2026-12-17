@@ -1,0 +1,10 @@
+[Unit]
+Description=brewfleet daily sync
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=brewfleet.service
+
+[Install]
+WantedBy=timers.target

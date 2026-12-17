@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>it.brewfleet</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{BIN}}</string>
+    <string>sync</string>
+    <string>--settle</string>
+    <string>30</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>{{PREFIX}}/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>WatchPaths</key>
+  <array>
+    <string>{{PREFIX}}/Cellar</string>
+    <string>{{PREFIX}}/Caskroom</string>
+    <string>/Applications</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>12</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>{{HOME}}/Library/Logs/brewfleet.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{HOME}}/Library/Logs/brewfleet.log</string>
+</dict>
+</plist>
