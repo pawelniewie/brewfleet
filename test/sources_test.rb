@@ -199,3 +199,20 @@ test("interactive_mas_and_brew_say_why_sudo_asks_for_a_password") do
   Brewfleet::Source::Mas.new(runner: r).install(Brewfleet::Item.new(kind: "mas", name: "1"))
   assert r.calls.last[1]["SUDO_PROMPT"].nil?, "unattended runs never prompt"
 end
+
+test("interactive_installs_run_on_the_terminal_so_progress_is_visible") do
+  seen = []
+  r = ->(argv, env: {}, tty: false) { seen << [argv.first(2), tty]; Brewfleet::Result.new(true, "", "") }
+  item = Brewfleet::Item.new(kind: "mas", name: "1")
+  Brewfleet::Source::Mas.new(runner: r, interactive: true).install(item)
+  Brewfleet::Source::Mas.new(runner: r).install(item)
+  assert_equal [[%w[mas install], true], [%w[mas install], false]], seen
+end
+
+test("shell_tty_mode_passes_the_exit_status_through") do
+  ok = Brewfleet::Shell.run(%w[true], tty: true)
+  bad = Brewfleet::Shell.run(%w[false], tty: true)
+  assert ok.ok
+  assert !bad.ok
+  assert bad.err.include?("status 1"), bad.err
+end

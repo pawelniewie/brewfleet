@@ -26,11 +26,14 @@ module Brewfleet
       end
 
       # mas needs root for these; an unattended run reports needs_you.
-      def install(item) = Source.outcome(@runner.call(["mas", "install", item.name], env: env(item, "install")))
+      def install(item) = Source.outcome(call(["mas", "install", item.name], env(item, "install")))
 
-      def uninstall(item) = Source.outcome(@runner.call(["mas", "uninstall", item.name], env: env(item, "remove")))
+      def uninstall(item) = Source.outcome(call(["mas", "uninstall", item.name], env(item, "remove")))
 
       private
+
+      # In a terminal mas draws its own download progress; capturing its output would hide it.
+      def call(argv, env) = @interactive ? @runner.call(argv, env: env, tty: true) : @runner.call(argv, env: env)
 
       # In a terminal, say why sudo is asking: mas runs it without any explanation.
       def env(item, verb)

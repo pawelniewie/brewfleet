@@ -20,7 +20,7 @@ class CliEnv
   def run(*argv)
     out = StringIO.new
     code = Brewfleet::CLI.run(argv, env: @env, out: out, sources: [@src], clock: -> { @now },
-                                    runner: ->(a, env: {}) { a.first == "osascript" ? (@ran << a; Brewfleet::Result.new(true, "", "")) : Brewfleet::Shell.run(a, env: env) },
+                                    runner: ->(a, env: {}, **) { a.first == "osascript" ? (@ran << a; Brewfleet::Result.new(true, "", "")) : Brewfleet::Shell.run(a, env: env) },
                                     lookup: ->(_) {}, sleep: ->(_) {})
     [code, out.string]
   end

@@ -33,16 +33,19 @@ module Brewfleet
       def install(item)
         return needs_password if blocked?(item)
 
-        Source.outcome(@runner.call([@brew, "install", "--#{item.kind}", item.name], env: env(install: true)))
+        Source.outcome(act([@brew, "install", "--#{item.kind}", item.name], env(install: true)))
       end
 
       def uninstall(item)
         return needs_password if blocked?(item)
 
-        Source.outcome(@runner.call([@brew, "uninstall", "--#{item.kind}", item.name], env: env))
+        Source.outcome(act([@brew, "uninstall", "--#{item.kind}", item.name], env))
       end
 
       private
+
+      # In a terminal brew shows its own download progress; capturing its output would hide it.
+      def act(argv, env) = @interactive ? @runner.call(argv, env: env, tty: true) : @runner.call(argv, env: env)
 
       def env(install: false)
         e = { "HOMEBREW_NO_AUTO_UPDATE" => "1", "NONINTERACTIVE" => "1" }

@@ -7,7 +7,7 @@ class FakeRunner
     @calls = []
   end
 
-  def call(argv, env: {})
+  def call(argv, env: {}, **)
     @calls << [argv, env]
     key = @responses.keys.select { |k| argv.first(k.size) == k }.max_by(&:size)
     raise "FakeRunner: no response for #{argv.inspect}" unless key
