@@ -167,12 +167,12 @@ test("exclusions_match_all_os_and_host_scopes") do
     x = excl(d)
     x.add("formula:a")
     x.add("formula:b", os: "linux")
-    x.add("formula:c", host: "mini-m4")
+    x.add("formula:c", host: "mac-mini")
     jq = ->(n) { pi(n) }
     assert x.excluded?(jq.("a"), os: "macos", host: "h")
     assert x.excluded?(jq.("b"), os: "linux", host: "h")
     assert !x.excluded?(jq.("b"), os: "macos", host: "h")
-    assert x.excluded?(jq.("c"), os: "macos", host: "mini-m4")
+    assert x.excluded?(jq.("c"), os: "macos", host: "mac-mini")
     assert !x.excluded?(jq.("c"), os: "macos", host: "other")
   end
 end

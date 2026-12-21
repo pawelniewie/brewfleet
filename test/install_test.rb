@@ -11,7 +11,7 @@ end
 
 test("renders_units_with_brew_prefix") do
   tmpdir do |h|
-    code, = run_install(h, %w[--host mini-m4 --data-remote git@x:y.git])
+    code, = run_install(h, %w[--host mac-mini --data-remote git@x:y.git])
     assert_equal 0, code
     plist = File.read("#{h}/Library/LaunchAgents/it.brewfleet.plist")
     ["<string>/opt/homebrew/Cellar</string>", "<string>/opt/homebrew/Caskroom</string>", "<string>/Applications</string>",
@@ -20,7 +20,7 @@ test("renders_units_with_brew_prefix") do
     end
     assert !plist.include?("{{")
     assert_equal File.join(Brewfleet::ROOT, "bin", "brewfleet"), File.readlink("#{h}/.local/bin/brewfleet")
-    assert_equal "mini-m4", Brewfleet::Config.load("HOME" => h).host
+    assert_equal "mac-mini", Brewfleet::Config.load("HOME" => h).host
   end
 end
 
@@ -47,9 +47,9 @@ end
 
 test("keeps_existing_host_id") do
   tmpdir do |h|
-    run_install(h, %w[--host mini-m4 --data-remote r])
+    run_install(h, %w[--host mac-mini --data-remote r])
     run_install(h, [])
-    assert_equal "mini-m4", Brewfleet::Config.load("HOME" => h).host
+    assert_equal "mac-mini", Brewfleet::Config.load("HOME" => h).host
     run_install(h, %w[--host renamed])
     assert_equal "renamed", Brewfleet::Config.load("HOME" => h).host
     assert_equal "r", Brewfleet::Config.load("HOME" => h).remote

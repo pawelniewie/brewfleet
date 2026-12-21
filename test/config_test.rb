@@ -7,9 +7,9 @@ end
 test("config_reads_values_from_yaml") do
   tmpdir do |d|
     env = with_env(d)
-    Brewfleet::Config.write(env, host: "mini-m4", remote: "git@example.com:x/y.git", branch: "data")
+    Brewfleet::Config.write(env, host: "mac-mini", remote: "git@example.com:x/y.git", branch: "data")
     c = Brewfleet::Config.load(env)
-    assert_equal "mini-m4", c.host
+    assert_equal "mac-mini", c.host
     assert_equal "git@example.com:x/y.git", c.remote
     assert_equal "data", c.branch
     assert_equal "#{d}/cfg/brewfleet", c.config_dir

@@ -15,7 +15,7 @@ others, installed the same way; remove it and it should disappear from them.
 - Track additions and removals automatically, with a readable history.
 - Run unattended; never destroy more than the user meant to.
 - Track dnf installs on Fedora.
-- Self-contained: its own repository (`pawelniewie/brewfleet`, private at first), mounted in dotfiles as a git submodule at `brewfleet/`.
+- Self-contained: its own repository, usable on its own or mounted in a dotfiles repository as a git submodule.
 
 ## Non-goals
 
@@ -60,7 +60,7 @@ clone, so fetch, rebase and retry are safe there. It never force-pushes.
 The data remote is always given explicitly (`install --data-remote URL`), never
 inferred: the tool's own repository holds code only and may become public, while the
 journals list what is installed. The default branch is the orphan branch
-`brewfleet-data`. For these machines the remote is the dotfiles remote.
+`brewfleet-data`. A private dotfiles remote works well for it.
 
 The host id is fixed in the config at install time, because macOS hostnames change.
 
@@ -74,8 +74,8 @@ on anything outside its own repository.
 edited by hand.
 
 ```json
-{"id":"mini-m4-000042","at":"2026-12-16T10:00:00Z","op":"add","kind":"formula","name":"jq"}
-{"id":"mac-000007","at":"2026-12-17T09:00:00Z","op":"remove","kind":"formula","name":"jq","cancels":["mini-m4-000042"]}
+{"id":"mac-mini-000042","at":"2026-12-16T10:00:00Z","op":"add","kind":"formula","name":"jq"}
+{"id":"mac-000007","at":"2026-12-17T09:00:00Z","op":"remove","kind":"formula","name":"jq","cancels":["mac-mini-000042"]}
 ```
 
 - `kind` is `formula`, `cask`, `mas` or `dnf`.
@@ -197,7 +197,7 @@ Ruby, standard library only. macOS: Homebrew's portable Ruby
 never `/usr/bin/ruby` (2.6). Fedora: `/usr/bin/ruby`, which Homebrew uses there.
 Never `brew ruby`: it switches on Homebrew developer mode.
 
-Unattended commits are signed with the existing git setup (checked on mini-m4 with
+Unattended commits are signed with the existing git setup (checked on macOS with
 no SSH agent); the builder verifies the other machines and, if signing fails,
 turns it off in the data clone only.
 

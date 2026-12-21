@@ -224,8 +224,7 @@ test/run test/sync_test.rb     # one file
 Layout: `lib/brewfleet/` holds the sources (`sources/brew.rb`, `mas.rb`, `dnf.rb`), the
 journal and its merge (`journal.rb`), the planner (`planner.rb`), the sync run
 (`sync.rb`) and the CLI (`cli.rb`). Tests use a scripted runner and an in-memory fleet,
-so they never touch your real machine. The build plan that produced it is in
-[docs/plan.md](docs/plan.md).
+so they never touch your real machine.
 
 ## License
 
