@@ -142,7 +142,7 @@ module Brewfleet
       list("uninstalls waiting for `brewfleet confirm`", st.gated)
       list("needs you (run `brewfleet apply`)", st.needs_you.map { |k, v| "#{k}: #{v["reason"]}" })
       list("held (`keep` or `drop`)", st.held)
-      list("failed", st.failures.map { |k, v| "#{k}: #{v["reason"]}" })
+      list("failed", st.failures.reject { |_, v| v["unsupported"] }.map { |k, v| "#{k}: #{v["reason"]}" })
       list("skipped", st.skipped.map { |k, v| "#{k}: #{v}" })
       store.refresh if File.directory?(File.join(store.dir, ".git")) # offline is fine; shows what we have
       pending = pending_removals

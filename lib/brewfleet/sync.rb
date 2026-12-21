@@ -203,9 +203,9 @@ module Brewfleet
       @state.confirmed &= ((@state.blocked ? @state.blocked["keys"] : []) | @state.gated)
       @state.last_run = @clock.call.utc.iso8601
       @state.last_error = nil
-      @state.skipped = skipped_now
+      @state.skipped = skipped_now.merge(unsupported_now)
       @state.save
-      r.failed = @state.failures.keys
+      r.failed = @state.failures.reject { |_, v| v["unsupported"] }.keys
       r.needs_you = @state.needs_you.keys
       r.skipped = @state.skipped.keys
       r
@@ -338,6 +338,10 @@ module Brewfleet
 
     def skipped_now = @skipped || {}
 
+    def unsupported_now
+      @state.failures.select { |_, v| v["unsupported"] }.to_h { |k, v| [k, "unsupported here: #{v["reason"]}"] }
+    end
+
     # ---- acting
 
     def source_for(kind) = @sources.find { |s| s.kinds.include?(kind) && s.available? }
@@ -392,7 +396,7 @@ module Brewfleet
         @state.needs_you[key] = { "action" => action.to_s, "reason" => out.reason }
       else
         @state.failures[key] = { "signature" => entry ? Planner.signature(entry) : "", "reason" => out.reason,
-                                 "at" => @clock.call.utc.iso8601 }
+                                 "unsupported" => out.status == :unsupported, "at" => @clock.call.utc.iso8601 }
       end
       @state.save
     end

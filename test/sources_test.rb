@@ -180,3 +180,12 @@ test("shell_returns_failure_for_missing_command") do
   r = Brewfleet::Shell.run(["/nonexistent/cmd"])
   assert !r.ok
 end
+
+test("platform_errors_are_unsupported_not_failed") do
+  r = Brewfleet::Result.new(false, "", "Error: pinentry-mac: This formula requires macOS.\n")
+  assert_equal :unsupported, Brewfleet::Source.outcome(r).status
+  r = Brewfleet::Result.new(false, "", "Error: apfel: The arm64 architecture is required for this software.\n")
+  assert_equal :unsupported, Brewfleet::Source.outcome(r).status
+  r = Brewfleet::Result.new(false, "", "Error: no such formula\n")
+  assert_equal :failed, Brewfleet::Source.outcome(r).status
+end

@@ -341,6 +341,22 @@ test("failed_install_is_reported_once") do
   end
 end
 
+test("platform_unsupported_install_is_skipped_not_failed") do
+  fleet do |f|
+    a = f.host("a", items: [fi("zzz")])
+    join(a)
+    b = f.host("b")
+    b.src.outcomes["formula:zzz"] = Brewfleet::Source::Outcome.new(:unsupported, "requires macOS")
+    b.sync.init_apply
+    r = b.sync.run
+    b.sync.run
+    assert_equal 1, b.src.calls.count { |c, _| c == :install }, "not retried"
+    assert_equal [], r.failed
+    assert b.state.failures["formula:zzz"]["unsupported"], "kept flagged so it is not retried"
+    assert_equal "unsupported here: requires macOS", b.state.skipped["formula:zzz"]
+  end
+end
+
 test("dry_run_writes_and_changes_nothing") do
   fleet do |f|
     a = f.host("a", items: [fi("jq")])
