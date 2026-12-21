@@ -1,3 +1,7 @@
+# launchd and systemd start us without a locale; brew and the journals are UTF-8.
+Encoding.default_external = Encoding::UTF_8
+Encoding.default_internal = nil
+
 module Brewfleet
   ROOT = File.expand_path("..", __dir__)
 end

@@ -49,3 +49,11 @@ test("xdg_vars_default_under_home") do
     assert_equal "#{d}/.local/state/brewfleet", Brewfleet::Config.load(env).state_dir
   end
 end
+
+test("utf8_is_read_correctly_without_a_locale") do
+  # launchd and systemd start us with no LANG: Ruby would then read brew's UTF-8 output as US-ASCII.
+  lib = File.expand_path("../lib", __dir__)
+  out = IO.popen({ "LC_ALL" => "C", "LANG" => nil }, [RbConfig.ruby, "-I", lib, "-e",
+                 'require "brewfleet"; print Encoding.default_external.name'], &:read)
+  assert_equal "UTF-8", out
+end
