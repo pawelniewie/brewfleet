@@ -70,12 +70,13 @@ module Brewfleet
       path = brew_path
       prefix = path ? @runner.call([path, "--prefix"], env: {}).out.strip : ""
       brew = Source::Brew.new(runner: @runner, prefix: prefix, interactive: interactive, brew: path || "brew")
-      config.os == "macos" ? [brew, Source::Mas.new(runner: @runner)] : [brew, Source::Dnf.new(runner: @runner)]
+      config.os == "macos" ? [brew, Source::Mas.new(runner: @runner, interactive: interactive)] : [brew, Source::Dnf.new(runner: @runner)]
     end
 
     def sync_for(interactive: false)
       Sync.new(config: config, sources: sources(interactive), store: store, state: state, journal: journal,
-               clock: clock, lookup: @deps[:lookup] || method(:which))
+               clock: clock, lookup: @deps[:lookup] || method(:which),
+               progress: interactive ? ->(msg) { @out.puts(msg); @out.flush } : nil)
     end
 
     BREW_LOCATIONS = %w[/opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew].freeze
@@ -115,6 +116,8 @@ module Brewfleet
         state.needs_you.clear
         state.save
       end
+      @out.puts "Checking this machine against the fleet (scans Homebrew and the App Store; can take a minute) ..."
+      @out.flush
       report = sync_for(interactive: true).run(interactive: true)
       summarize(report)
       Notify.maybe(state, os: config.os, runner: @runner)

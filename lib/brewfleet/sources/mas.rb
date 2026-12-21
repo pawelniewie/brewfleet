@@ -6,8 +6,9 @@ module Brewfleet
     class Mas
       LINE = /\A\s*(\d+)\s+(.+?)\s+\(([^)]*)\)\s*\z/
 
-      def initialize(runner:)
+      def initialize(runner:, interactive: false)
         @runner = runner
+        @interactive = interactive
       end
 
       def kinds = %w[mas]
@@ -25,9 +26,18 @@ module Brewfleet
       end
 
       # mas needs root for these; an unattended run reports needs_you.
-      def install(item) = Source.outcome(@runner.call(["mas", "install", item.name], env: {}))
+      def install(item) = Source.outcome(@runner.call(["mas", "install", item.name], env: env(item, "install")))
 
-      def uninstall(item) = Source.outcome(@runner.call(["mas", "uninstall", item.name], env: {}))
+      def uninstall(item) = Source.outcome(@runner.call(["mas", "uninstall", item.name], env: env(item, "remove")))
+
+      private
+
+      # In a terminal, say why sudo is asking: mas runs it without any explanation.
+      def env(item, verb)
+        return {} unless @interactive
+
+        { "SUDO_PROMPT" => "[brewfleet] macOS password needed to #{verb} #{item.label || item.name} (App Store apps need root): " }
+      end
     end
   end
 end

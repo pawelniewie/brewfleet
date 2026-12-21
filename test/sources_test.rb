@@ -189,3 +189,13 @@ test("platform_errors_are_unsupported_not_failed") do
   r = Brewfleet::Result.new(false, "", "Error: no such formula\n")
   assert_equal :failed, Brewfleet::Source.outcome(r).status
 end
+
+test("interactive_mas_and_brew_say_why_sudo_asks_for_a_password") do
+  r = FakeRunner.new(["mas", "install"] => FakeRunner.ok)
+  Brewfleet::Source::Mas.new(runner: r, interactive: true).install(Brewfleet::Item.new(kind: "mas", name: "1", label: "Todoist"))
+  assert r.calls.last[1]["SUDO_PROMPT"].include?("brewfleet")
+  assert r.calls.last[1]["SUDO_PROMPT"].include?("Todoist")
+  r = FakeRunner.new(["mas", "install"] => FakeRunner.ok)
+  Brewfleet::Source::Mas.new(runner: r).install(Brewfleet::Item.new(kind: "mas", name: "1"))
+  assert r.calls.last[1]["SUDO_PROMPT"].nil?, "unattended runs never prompt"
+end

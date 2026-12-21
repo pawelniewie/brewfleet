@@ -24,7 +24,8 @@ module Brewfleet
     LINUX_ONLY_SKIP = %w[cask mas].freeze
 
     def initialize(config:, sources:, store:, state:, journal:, clock: -> { Time.now.utc }, lookup: ->(_cmd) {},
-                   brew_prefix: "/home/linuxbrew/.linuxbrew")
+                   brew_prefix: "/home/linuxbrew/.linuxbrew", progress: nil)
+      @progress = progress
       @config = config
       @sources = sources
       @store = store
@@ -363,9 +364,12 @@ module Brewfleet
     def source_for(kind) = @sources.find { |s| s.kinds.include?(kind) && s.available? }
 
     def apply_installs(items, fold, r, interactive:)
-      items.each do |item|
+      announce(items, "Installing")
+      items.each_with_index do |item, n|
+        step(n, items.size, "installing", item)
         out = source_for(item.kind).install(item)
         record(:install, item, fold[item.key], out, r)
+        step_result(out)
       end
       verify_installs(fold, r)
     end
@@ -390,13 +394,37 @@ module Brewfleet
     end
 
     def apply_uninstalls(items, fold, r)
-      items.each do |item|
+      announce(items, "Removing")
+      items.each_with_index do |item, n|
         src = source_for(item.kind)
         next unless src
 
+        step(n, items.size, "removing", item)
         entry = fold[item.key] || fold.values.find { |e| e.item.kind == item.kind && Array(item.aliases).include?(e.item.name) }
-        record(:uninstall, item, entry, src.uninstall(item), r)
+        out = src.uninstall(item)
+        record(:uninstall, item, entry, out, r)
+        step_result(out)
       end
+    end
+
+    # Progress for a person at a terminal (`brewfleet apply`); unattended runs stay silent.
+    def announce(items, verb)
+      return if @progress.nil? || items.empty?
+
+      @progress.call("#{verb} #{items.size} item#{items.size == 1 ? "" : "s"}. App Store apps and system-package " \
+                     "casks may ask for your macOS password (a `Password:` prompt): it is for sudo, nothing else.")
+    end
+
+    def step(n, total, verb, item)
+      return unless @progress
+
+      @progress.call("[#{n + 1}/#{total}] #{verb} #{item.key}#{item.label ? " (#{item.label})" : ""} ...")
+    end
+
+    def step_result(out)
+      return unless @progress
+
+      @progress.call(out.status == :ok ? "    done" : "    #{out.status == :needs_you ? "needs you" : out.status}: #{out.reason}")
     end
 
     def record(action, item, entry, out, r)

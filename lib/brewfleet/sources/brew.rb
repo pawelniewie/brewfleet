@@ -47,7 +47,11 @@ module Brewfleet
       def env(install: false)
         e = { "HOMEBREW_NO_AUTO_UPDATE" => "1", "NONINTERACTIVE" => "1" }
         e["HOMEBREW_NO_INSTALL_UPGRADE"] = "1" if install
-        e["SUDO_ASKPASS"] = "/usr/bin/false" unless @interactive
+        if @interactive
+          e["SUDO_PROMPT"] = "[brewfleet] macOS password needed (this cask installs or removes a system package): "
+        else
+          e["SUDO_ASKPASS"] = "/usr/bin/false"
+        end
         e
       end
 

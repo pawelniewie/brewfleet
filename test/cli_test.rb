@@ -224,3 +224,20 @@ test("sync_rescans_when_it_installed_something_so_changes_made_meanwhile_are_not
     assert out.include?("remove  formula:wget"), out
   end
 end
+
+test("apply_says_what_it_is_doing_and_why_a_password_may_be_asked") do
+  tmpdir do |d|
+    remote = bare(d)
+    a = CliEnv.new(d, remote, "a", items: [fi("jq")])
+    b = CliEnv.new(d, remote, "b")
+    a.run("init", "--apply")
+    b.run("init", "--apply")
+    a.src.installed << fi("todoist", label: "Todoist")
+    a.run("sync")
+    _, out = b.run("apply")
+    assert out.include?("Installing 1 item"), out
+    assert out.include?("[1/1] installing formula:todoist (Todoist)"), out
+    assert out.include?("may ask for your macOS password"), out
+    assert out.include?("done"), out
+  end
+end
