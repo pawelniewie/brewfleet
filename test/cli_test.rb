@@ -241,3 +241,24 @@ test("apply_says_what_it_is_doing_and_why_a_password_may_be_asked") do
     assert out.include?("done"), out
   end
 end
+
+test("sync_retry_forgets_recorded_failures_first") do
+  tmpdir do |d|
+    remote = bare(d)
+    a = CliEnv.new(d, remote, "a", items: [fi("jq")])
+    b = CliEnv.new(d, remote, "b")
+    a.run("init", "--apply")
+    b.run("init", "--apply")
+    a.src.installed << fi("zzz")
+    a.run("sync")
+    b.src.outcomes["formula:zzz"] = Brewfleet::Source::Outcome.new(:failed, "boom")
+    b.run("sync")
+    b.src.outcomes["formula:zzz"] = Brewfleet::Source::Outcome.new(:unsupported, "not in Homebrew any more")
+    b.run("sync")
+    assert b.run("status")[1].include?("zzz: boom"), "a recorded failure is not retried"
+    b.run("sync", "--retry")
+    _, out = b.run("status")
+    assert !out.include?("zzz: boom"), out
+    assert out.include?("unsupported here: not in Homebrew any more"), out
+  end
+end

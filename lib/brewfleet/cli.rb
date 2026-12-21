@@ -6,7 +6,7 @@ module Brewfleet
 
     USAGE = <<~TEXT.freeze
       usage: brewfleet <command>
-        sync [--dry-run] [--settle SECONDS]   the unattended run
+        sync [--dry-run] [--retry] [--settle S] the unattended run (--retry forgets failures first)
         apply [--retry]                       a sync that may prompt for a password
         init [--apply]                        preview, or join the fleet
         status                                what is pending, held or needs you
@@ -92,7 +92,8 @@ module Brewfleet
 
     def sync(args)
       opts = { settle: 0 }
-      parser(opts) { |o| o.on("--dry-run") { opts[:dry] = true }.on("--settle N", Integer) { |n| opts[:settle] = n } }.parse!(args)
+      parser(opts) { |o| o.on("--dry-run") { opts[:dry] = true }.on("--retry") { opts[:retry] = true }.on("--settle N", Integer) { |n| opts[:settle] = n } }.parse!(args)
+      forget_failures if opts[:retry]
       (@deps[:sleep] || method(:sleep)).call(opts[:settle]) if opts[:settle].positive?
       report = sync_for.run(dry_run: opts[:dry])
       summarize(report)
@@ -111,17 +112,19 @@ module Brewfleet
     def apply(args)
       opts = {}
       parser(opts) { |o| o.on("--retry") { opts[:retry] = true } }.parse!(args)
-      if opts[:retry]
-        state.failures.clear
-        state.needs_you.clear
-        state.save
-      end
+      forget_failures if opts[:retry]
       @out.puts "Checking this machine against the fleet (scans Homebrew and the App Store; can take a minute) ..."
       @out.flush
       report = sync_for(interactive: true).run(interactive: true)
       summarize(report)
       Notify.maybe(state, os: config.os, runner: @runner)
       %i[failed blocked].include?(report.status) ? 1 : 0
+    end
+
+    def forget_failures
+      state.failures.clear
+      state.needs_you.clear
+      state.save
     end
 
     def init(args)
