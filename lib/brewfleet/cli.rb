@@ -95,6 +95,14 @@ module Brewfleet
       (@deps[:sleep] || method(:sleep)).call(opts[:settle]) if opts[:settle].positive?
       report = sync_for.run(dry_run: opts[:dry])
       summarize(report)
+      # launchd and systemd ignore file events while we run, so anything changed during a long
+      # install would wait for the next scheduled run: look again when this pass changed something.
+      2.times do
+        break if opts[:dry] || report.status != :ok || (report.installed + report.uninstalled).empty?
+
+        report = sync_for.run
+        summarize(report)
+      end
       Notify.maybe(state, os: config.os, runner: @runner) unless opts[:dry]
       %i[failed blocked].include?(report.status) ? 1 : 0
     end

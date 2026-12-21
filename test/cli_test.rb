@@ -207,3 +207,20 @@ test("status_pending_removals_skip_excluded_items") do
     assert out.include?("formula:wget at"), out
   end
 end
+
+test("sync_rescans_when_it_installed_something_so_changes_made_meanwhile_are_not_lost") do
+  tmpdir do |d|
+    remote = bare(d)
+    a = CliEnv.new(d, remote, "a", items: [fi("jq"), fi("wget")])
+    b = CliEnv.new(d, remote, "b")
+    a.run("init", "--apply")
+    b.run("init", "--apply")
+    a.src.installed << fi("fresh")
+    a.run("sync")
+    # launchd ignores file events while we run, so a removal made during the install must be caught
+    b.src.on_install = ->(_item) { b.src.installed.reject! { |i| i.name == "wget" } }
+    b.run("sync")
+    _, out = b.run("log", "wget")
+    assert out.include?("remove  formula:wget"), out
+  end
+end
