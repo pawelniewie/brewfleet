@@ -82,37 +82,52 @@ module Brewfleet
 
     # Re-adds a held item to the fleet.
     def keep(key)
-      return false unless @state.held.include?(key)
+      exclusively do
+        next false unless @state.held.include?(key)
 
-      kind, name = key.split(":", 2)
-      @journal.append(:add, Item.new(kind: kind, name: name))
-      @state.held -= [key]
-      @state.save
-      @store.publish("#{@config.host}: keep #{key}")
-      true
+        kind, name = key.split(":", 2)
+        @journal.append(:add, Item.new(kind: kind, name: name))
+        @state.held -= [key]
+        @state.save
+        @store.publish("#{@config.host}: keep #{key}")
+        true
+      end
     end
 
     # Uninstalls a held item here and forgets it.
     def drop(key)
-      return nil unless @state.held.include?(key)
+      exclusively do
+        next nil unless @state.held.include?(key)
 
-      kind, name = key.split(":", 2)
-      src = source_for(kind)
-      out = src ? src.uninstall(Item.new(kind: kind, name: name)) : Source::Outcome.new(:failed, "no source for #{kind}")
-      if out.status == :ok
-        @state.held -= [key]
-        @state.baseline -= [key]
-        @state.save
+        kind, name = key.split(":", 2)
+        src = source_for(kind)
+        out = src ? src.uninstall(Item.new(kind: kind, name: name)) : Source::Outcome.new(:failed, "no source for #{kind}")
+        if out.status == :ok
+          @state.held -= [key]
+          @state.baseline -= [key]
+          @state.save
+        end
+        out
       end
-      out
     end
 
     # Allows exactly the removals that are currently waiting. -> keys
     def confirm
-      keys = (@state.blocked ? @state.blocked["keys"] : []) | @state.gated
-      @state.confirmed |= keys
-      @state.save
-      keys
+      exclusively do
+        keys = (@state.blocked ? @state.blocked["keys"] : []) | @state.gated
+        @state.confirmed |= keys
+        @state.save
+        keys
+      end
+    end
+
+    # Runs the block once no sync is running, and keeps syncs out meanwhile.
+    def exclusively(&block)
+      FileUtils.mkdir_p(@state.dir)
+      File.open(File.join(@state.dir, "lock"), File::RDWR | File::CREAT) do |f|
+        f.flock(File::LOCK_EX)
+        block.call
+      end
     end
 
     private
@@ -152,7 +167,8 @@ module Brewfleet
       r.removed = removes.map { |i, _| i.key }
       effective = present
 
-      if removes.size > Planner::BATCH_LIMIT && !r.removed.all? { |k| @state.confirmed.include?(k) }
+      # dnf removals are only reported, so they do not count toward the batch limit
+      if removes.count { |i, _| i.kind != "dnf" } > Planner::BATCH_LIMIT && !r.removed.all? { |k| @state.confirmed.include?(k) }
         unless dry_run
           @state.blocked = { "keys" => r.removed }
           @state.save

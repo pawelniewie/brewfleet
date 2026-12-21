@@ -191,3 +191,19 @@ test("unknown_command_is_usage_error") do
     assert_equal 2, code
   end
 end
+
+test("status_pending_removals_skip_excluded_items") do
+  tmpdir do |d|
+    remote = bare(d)
+    a = CliEnv.new(d, remote, "a", items: [fi("jq"), fi("wget")])
+    b = CliEnv.new(d, remote, "b")
+    a.run("init", "--apply")
+    b.run("init", "--apply")
+    a.src.installed.clear
+    a.run("sync")
+    b.run("exclude", "formula:jq")
+    _, out = b.run("status")
+    assert !out.include?("formula:jq at"), out
+    assert out.include?("formula:wget at"), out
+  end
+end

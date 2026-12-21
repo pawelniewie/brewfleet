@@ -510,3 +510,32 @@ test("missing_brew_fails_the_run_and_the_init_preview") do
     assert r.error.include?("brew")
   end
 end
+
+test("dnf_removals_do_not_count_toward_the_removal_limit") do
+  fleet do |f|
+    items = (1..11).map { |n| fi("p#{n}", kind: "dnf") }
+    l = f.host("l", os: "linux", kinds: %w[dnf], items: items + [fi("bash", kind: "dnf")])
+    join(l)
+    l.src.installed.replace([fi("bash", kind: "dnf")])
+    r = l.sync.run
+    assert r.status != :blocked, "dnf removals are report-only"
+    assert_equal 11, l.journal.events.count { |e| e["op"] == "remove" }
+  end
+end
+
+test("keep_drop_and_confirm_wait_for_a_running_sync") do
+  fleet do |f|
+    a = f.host("a", items: [fi("jq")])
+    join(a)
+    File.open(File.join(a.state.dir, "lock"), File::RDWR | File::CREAT) do |held|
+      held.flock(File::LOCK_EX)
+      done = false
+      t = Thread.new { a.sync.confirm; done = true }
+      sleep 0.3
+      assert !done, "confirm must wait while a sync holds the lock"
+      held.flock(File::LOCK_UN)
+      t.join(5)
+      assert done
+    end
+  end
+end

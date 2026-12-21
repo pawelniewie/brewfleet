@@ -153,9 +153,11 @@ module Brewfleet
     def pending_removals
       return [] if state.baseline.nil? || !File.directory?(store.dir)
 
+      x = Exclusions.load(File.join(store.dir, "exclude.yml"))
+      excluded = ->(key) { x.excluded_key?(key, os: config.os, host: config.host) }
       installed = state.baseline.map { |k| Item.new(kind: k.split(":", 2).first, name: k.split(":", 2).last) }
       Planner.converge(fold: Journal.fold(journal.events), installed: installed, held: state.held, failures: {},
-                       now: clock.call, confirmed: [], excluded: ->(_) { false }).pending
+                       now: clock.call, confirmed: [], excluded: excluded).pending
     end
 
     def log(args)
@@ -197,19 +199,21 @@ module Brewfleet
       store.ensure!
       store.refresh
       key = resolve(args.first, known_keys, allow_new: true)
-      x = Exclusions.load(File.join(store.dir, "exclude.yml"))
-      begin
-        x.public_send(op, key, os: opts[:os], host: opts[:host])
-      rescue Exclusions::Protected => e
-        raise Usage, e.message
-      end
-      x.save
-      @out.puts "#{op == :add ? "excluded" : "included"} #{key}#{opts[:os] ? " on #{opts[:os]}" : ""}#{opts[:host] ? " on #{opts[:host]}" : ""}"
-      res = store.publish("#{config.host}: #{op == :add ? "exclude" : "include"} #{key}")
-      kept = Exclusions.load(File.join(store.dir, "exclude.yml")).listed?(key, os: opts[:os], host: opts[:host])
-      if res == :conflict || (op == :add && !kept)
-        @out.puts "not applied: a concurrent edit won, run it again"
-        return 1
+      sync_for.exclusively do
+        x = Exclusions.load(File.join(store.dir, "exclude.yml"))
+        begin
+          x.public_send(op, key, os: opts[:os], host: opts[:host])
+        rescue Exclusions::Protected => e
+          raise Usage, e.message
+        end
+        x.save
+        @out.puts "#{op == :add ? "excluded" : "included"} #{key}#{opts[:os] ? " on #{opts[:os]}" : ""}#{opts[:host] ? " on #{opts[:host]}" : ""}"
+        res = store.publish("#{config.host}: #{op == :add ? "exclude" : "include"} #{key}")
+        kept = Exclusions.load(File.join(store.dir, "exclude.yml")).listed?(key, os: opts[:os], host: opts[:host])
+        if res == :conflict || (op == :add && !kept)
+          @out.puts "not applied: a concurrent edit won, run it again"
+          return 1
+        end
       end
       0
     end
