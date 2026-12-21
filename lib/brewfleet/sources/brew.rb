@@ -33,7 +33,7 @@ module Brewfleet
       def install(item)
         return needs_password if blocked?(item)
 
-        Source.outcome(act([@brew, "install", "--#{item.kind}", item.name], env(install: true)))
+        Source.outcome(act([@brew, "install", "--#{item.kind}", *(item.kind == "cask" ? ["--adopt"] : []), item.name], env(install: true)))
       end
 
       def uninstall(item)

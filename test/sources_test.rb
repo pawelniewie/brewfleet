@@ -126,7 +126,7 @@ test("interactive_run_does_not_block_sudo_or_pkg_casks") do
     runner = FakeRunner.new(["brew"] => FakeRunner.ok)
     brew_source(runner, d, interactive: true).install(Brewfleet::Item.new(kind: "cask", name: "gpg-suite", needs_password: true))
     argv, env = runner.calls.last
-    assert_equal %w[brew install --cask gpg-suite], argv
+    assert_equal %w[brew install --cask --adopt gpg-suite], argv
     assert !env.key?("SUDO_ASKPASS")
   end
 end
@@ -141,10 +141,10 @@ end
 
 test("other_failure_is_failed_with_reason") do
   tmpdir do |d|
-    runner = FakeRunner.new(["brew"] => FakeRunner.fail("Error: No available formula with the name \"zzz\""))
+    runner = FakeRunner.new(["brew"] => FakeRunner.fail("Error: zzz: checksum mismatch"))
     out = brew_source(runner, d).install(Brewfleet::Item.new(kind: "formula", name: "zzz"))
     assert_equal :failed, out.status
-    assert out.reason.include?("No available formula")
+    assert out.reason.include?("checksum mismatch")
   end
 end
 
@@ -215,4 +215,29 @@ test("shell_tty_mode_passes_the_exit_status_through") do
   assert ok.ok
   assert !bad.ok
   assert bad.err.include?("status 1"), bad.err
+end
+
+test("failure_reason_is_the_error_line_not_the_first_progress_line") do
+  r = Brewfleet::Result.new(false, "==> Fetching downloads for: cyberduck\n", "Error: cyberduck: It seems there is already an App at '/Applications/Cyberduck.app'.\n")
+  out = Brewfleet::Source.outcome(r)
+  assert_equal :failed, out.status
+  assert out.reason.start_with?("Error: cyberduck: It seems"), out.reason
+end
+
+test("software_that_no_longer_exists_is_unsupported_not_failed") do
+  [%(Warning: No available formula with the name "tflint". Did you mean flint?),
+   "Error: No apps found in the App Store for ADAM ID 1659992476",
+   "Error: Cask 'foo' is unavailable: No Cask with this name exists."].each do |msg|
+    assert_equal :unsupported, Brewfleet::Source.outcome(Brewfleet::Result.new(false, "", msg)).status, msg
+  end
+end
+
+test("cask_installs_adopt_apps_that_are_already_there") do
+  r = FakeRunner.new(["brew", "install"] => FakeRunner.ok, ["brew", "info"] => FakeRunner.ok(%q({"casks":[]})))
+  src = Brewfleet::Source::Brew.new(runner: r, prefix: "/x", interactive: false)
+  src.install(Brewfleet::Item.new(kind: "cask", name: "vlc"))
+  src.install(Brewfleet::Item.new(kind: "formula", name: "jq"))
+  installs = r.calls.map(&:first).select { |a| a[1] == "install" }
+  assert installs[0].include?("--adopt"), installs[0].inspect
+  assert !installs[1].include?("--adopt")
 end
