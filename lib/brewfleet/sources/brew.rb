@@ -91,7 +91,12 @@ module Brewfleet
       end
 
       def app_names(artifacts)
-        apps = artifacts.flat_map { |a| a["app"] || [] }.grep(String)
+        # ["Source.app", {"target" => "Installed.app"}]: the app lands under its target name.
+        apps = artifacts.flat_map do |a|
+          list = Array(a["app"])
+          target = list.grep(Hash).filter_map { |h| h["target"] }.first
+          target ? [File.basename(target)] : list.grep(String)
+        end
         deleted = artifacts.flat_map { |a| Array(a["uninstall"]).flat_map { |u| Array(u["delete"]) } }
         apps + deleted.grep(/\.app\z/).map { |p| File.basename(p) }
       end

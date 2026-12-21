@@ -9,6 +9,7 @@ def brew_source(runner, dir, interactive: false)
   apps = File.join(dir, "Applications")
   FileUtils.mkdir_p(apps)
   FileUtils.touch(File.join(apps, "1Password.app")) # Linear.app is missing
+  FileUtils.touch(File.join(apps, "Renamed.app")) # installed under its target name, not Original.app
   Brewfleet::Source::Brew.new(runner: runner, prefix: dir, app_dirs: [apps], interactive: interactive)
 end
 
@@ -68,6 +69,7 @@ test("cask_with_missing_app_is_stale") do
     items = brew_source(info_runner, d).scan
     assert items.find { |i| i.name == "linear" }.stale
     assert !items.find { |i| i.name == "1password" }.stale
+    assert !items.find { |i| i.name == "renamed" }.stale, "an app installed under its target name is present"
     assert !items.find { |i| i.name == "some-cli" }.stale, "binary-only cask must never be stale"
   end
 end

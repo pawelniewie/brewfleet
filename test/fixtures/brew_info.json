@@ -16,6 +16,8 @@
      "artifacts": [{"app": ["Linear.app"]}]},
     {"token": "gpg-suite", "full_token": "gpg-suite", "old_tokens": ["gpgtools"], "tap": "homebrew/cask",
      "artifacts": [{"pkg": ["Install.pkg"]}, {"uninstall": [{"pkgutil": ["org.gpgtools.*"]}]}]},
+    {"token": "renamed", "full_token": "renamed", "old_tokens": [], "tap": "homebrew/cask",
+     "artifacts": [{"app": ["Original.app", {"target": "Renamed.app"}], "target": "/Applications/Renamed.app"}]},
     {"token": "some-cli", "full_token": "some-cli", "old_tokens": [], "tap": "homebrew/cask",
      "artifacts": [{"binary": ["some"]}]}
   ]
