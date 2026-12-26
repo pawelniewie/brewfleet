@@ -16,6 +16,7 @@ module Brewfleet
       gated: [],      # keys of due uninstalls waiting for `confirm`
       skipped: {},    # key => reason
       notified: "", # signature of the blocked/needs-you set last announced
+      notified_at: nil, # when it was last announced
       last_run: nil, last_push: nil, last_error: nil
     }.freeze
 

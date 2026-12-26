@@ -176,6 +176,34 @@ test("notification_not_repeated") do
   end
 end
 
+test("notification_repeats_daily_while_unresolved") do
+  tmpdir do |d|
+    c = CliEnv.new(d, bare(d), "a", items: [fi("x")])
+    c.run("init", "--apply")
+    st = Brewfleet::State.load("#{d}/state-a/brewfleet")
+    st.needs_you = { "mas:1" => { "reason" => "password" }, "mas:2" => { "reason" => "password" } }
+    st.save
+    runner = ->(a, env: {}) { c.notifications << a; Brewfleet::Result.new(true, "", "") }
+    t0 = Time.utc(2026, 12, 26, 8, 0, 0)
+    [t0, t0 + 3600, t0 + 25 * 3600].each do |now|
+      Brewfleet::Notify.maybe(Brewfleet::State.load("#{d}/state-a/brewfleet"), os: "macos", runner: runner, now: now)
+    end
+    assert_equal 2, c.notifications.size
+    text = c.notifications.last.join(" ")
+    assert text.include?("2 items"), text
+    assert text.include?("brewfleet apply"), text
+  end
+end
+
+test("sync_status_line_carries_a_timestamp") do
+  tmpdir do |d|
+    c = CliEnv.new(d, bare(d), "a", items: [fi("x")])
+    c.run("init", "--apply")
+    _code, out = c.run("sync")
+    assert out.match?(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ status: ok$/), out
+  end
+end
+
 test("sync_reports_not_initialised_and_exits_zero") do
   tmpdir do |d|
     c = CliEnv.new(d, bare(d), "a", items: [fi("x")])

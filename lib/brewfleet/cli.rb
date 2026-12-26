@@ -105,7 +105,7 @@ module Brewfleet
         report = sync_for.run
         summarize(report)
       end
-      Notify.maybe(state, os: config.os, runner: @runner) unless opts[:dry]
+      Notify.maybe(state, os: config.os, runner: @runner, now: clock.call) unless opts[:dry]
       %i[failed blocked].include?(report.status) ? 1 : 0
     end
 
@@ -117,7 +117,7 @@ module Brewfleet
       @out.flush
       report = sync_for(interactive: true).run(interactive: true)
       summarize(report)
-      Notify.maybe(state, os: config.os, runner: @runner)
+      Notify.maybe(state, os: config.os, runner: @runner, now: clock.call)
       %i[failed blocked].include?(report.status) ? 1 : 0
     end
 
@@ -257,7 +257,7 @@ module Brewfleet
     end
 
     def summarize(r)
-      @out.puts "status: #{r.status}#{r.error ? " (#{r.error})" : ""}"
+      @out.puts "#{clock.call.utc.iso8601} status: #{r.status}#{r.error ? " (#{r.error})" : ""}"
       list("added", r.added)
       list("removed", r.removed)
       list("installed", r.installed)
